@@ -87,6 +87,9 @@ public class MainMenuController : MonoBehaviour
     private IVisualElementScheduledItem _modalCloseItem;
     private Button _lastModalTrigger;
 
+    /// <summary>True mientras el menú principal está visible.</summary>
+    public bool IsMenuOpen => _menuOpen;
+
     private void Awake()
     {
         _uiDocument = GetComponent<UIDocument>();
