@@ -45,6 +45,15 @@ public class MainMenuController : MonoBehaviour
     [Tooltip("Permite volver al menú pulsando Esc durante la partida.")]
     [SerializeField] private bool returnToMenuWithEscape = true;
 
+    [Header("Cinemática de inicio")]
+    [Tooltip("Mantiene una órbita infinita por la villa detrás del menú. Al pulsar Jugar, " +
+             "la cámara aterriza en la vista del jugador.")]
+    [SerializeField] private bool reproducirCinematica = true;
+
+    [Tooltip("Opcional. Si se deja vacío se busca en este GameObject o se añade automáticamente. " +
+             "Añádelo manualmente al menú si quieres ajustar radio, altura o duración en el Inspector.")]
+    [SerializeField] private CinematicaInicio cinematica;
+
     [Header("Navegación")]
     [Tooltip("Duración del fundido del menú al pulsar Jugar.")]
     [SerializeField, Min(0f)] private float fadeOutDuration = 0.35f;
@@ -81,6 +90,7 @@ public class MainMenuController : MonoBehaviour
     private bool _initialized;
     private bool _isLeaving;
     private bool _menuOpen;
+    private bool _introPlaying;
     private bool _controlsCached;
     private bool _modalOpen;
     private int _modalToken;
@@ -93,6 +103,12 @@ public class MainMenuController : MonoBehaviour
     private void Awake()
     {
         _uiDocument = GetComponent<UIDocument>();
+
+        if (cinematica == null)
+            cinematica = GetComponent<CinematicaInicio>();
+
+        if (cinematica == null && reproducirCinematica)
+            cinematica = gameObject.AddComponent<CinematicaInicio>();
 
         // Se guardan los estados originales antes de que el menú desactive nada.
         CachePlayerControls();
@@ -118,9 +134,6 @@ public class MainMenuController : MonoBehaviour
             return;
         }
 
-        // Arranca con el menú visible y el jugador desactivado.
-        ShowMenu();
-
         if (playerObject == null && (playerControls == null || playerControls.Count == 0))
         {
             Debug.LogWarning(
@@ -128,11 +141,14 @@ public class MainMenuController : MonoBehaviour
                 "para desactivar los controles del jugador mientras el menú esté abierto.",
                 this);
         }
+
+        // El menú se muestra de inmediato; la cinemática orbita de fondo.
+        ShowMenu();
     }
 
     private void Update()
     {
-        if (!_initialized || _menuOpen || _isLeaving || !returnToMenuWithEscape)
+        if (!_initialized || _menuOpen || _introPlaying || _isLeaving || !returnToMenuWithEscape)
             return;
 
         // Durante la partida no hay foco en la UI, así que se consulta el input
@@ -148,6 +164,7 @@ public class MainMenuController : MonoBehaviour
 
     private void OnDisable()
     {
+        _introPlaying = false;
         _modalToken++;
         _modalCloseItem?.Pause();
 
@@ -293,6 +310,29 @@ public class MainMenuController : MonoBehaviour
         if (fadeOutDuration > 0f)
             yield return new WaitForSecondsRealtime(fadeOutDuration);
 
+        // La UI desaparece primero y luego la cámara aterriza sobre la vista
+        // del jugador, para que el cambio no se vea brusco.
+        if (_root != null)
+        {
+            _root.style.display = DisplayStyle.None;
+            _root.RemoveFromClassList("is-leaving");
+        }
+
+        _menuOpen = false;
+
+        if (reproducirCinematica && cinematica != null && cinematica.EstaActiva)
+        {
+            _introPlaying = true;
+            cinematica.Aterrizar(OnLandingFinished);
+            yield break;
+        }
+
+        HideMenuAndStartGame();
+    }
+
+    private void OnLandingFinished()
+    {
+        _introPlaying = false;
         HideMenuAndStartGame();
     }
 
@@ -343,10 +383,14 @@ public class MainMenuController : MonoBehaviour
             if (_menuOpen && !_modalOpen && _playButton != null)
                 _playButton.Focus();
         }).ExecuteLater(80);
+
+        // Órbita infinita de fondo mientras el menú está abierto.
+        if (reproducirCinematica && cinematica != null && cinematica.PuedeReproducir)
+            cinematica.IniciarOrbita();
     }
 
     // ------------------------------------------------------------------
-    // Jugador, cámara y cursor
+    // Cinemática de inicio
     // ------------------------------------------------------------------
 
     private void SetPlayerActive(bool active)
