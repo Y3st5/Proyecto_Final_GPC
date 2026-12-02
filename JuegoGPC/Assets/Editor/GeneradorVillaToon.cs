@@ -1251,8 +1251,10 @@ public class GeneradorVillaToon : EditorWindow
         Light l = luzObj.AddComponent<Light>();
         l.type = LightType.Point;
         l.color = new Color(1.0f, 0.78f, 0.42f);
-        l.intensity = 4.5f;
-        l.range = 9f;
+        // En Unity 6 la intensidad de las luces Point se mide en candelas.
+        // 4.5 cd apenas alumbraba (parecia una vela); 40 cd equivale aprox. a un farol real.
+        l.intensity = 40f;
+        l.range = 14f;
         VillaVida v = luzObj.AddComponent<VillaVida>();
         v.tipo = VillaVida.Tipo.ParpadeoLuz;
         v.velocidad = 2.5f;
